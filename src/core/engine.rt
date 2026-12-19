@@ -1,0 +1,234 @@
+#![dialect(Rust)]
+
+// Column-major matrices. All angles are radians except the vertical FOV.
+// TRS rows contain position, XYZ angles and scale, in parent-first order.
+const PI: f64 = 3.141592653589793;
+type Mat = [f64; 16];
+
+// Reduce to [-pi/4, pi/4] for the Taylor polynomials. Avoids the backend's
+// emulated fused multiply-add across the JS boundary for every trig call.
+fn trig(angle: f64) -> (f64, f64) {
+    if angle == 0.0 { return (0.0, 1.0); }
+    let a = if angle.abs() > 6.29 { angle % (2.0 * PI) } else { angle };
+    let k = (a * (2.0 / PI)).round() as i32;
+    let x = a - (k as f64) * (PI / 2.0);
+    let z = -x*x;
+    let s = x * (1.0 + z*(1.0/6.0 + z*(1.0/120.0 + z*(1.0/5040.0 + z*(1.0/362880.0 +
+        z*(1.0/39916800.0 + z*(1.0/6227020800.0 + z*(1.0/1307674368000.0))))))));
+    let c = 1.0 + z*(0.5 + z*(1.0/24.0 + z*(1.0/720.0 + z*(1.0/40320.0 +
+        z*(1.0/3628800.0 + z*(1.0/479001600.0 + z*(1.0/87178291200.0 + z/20922789888000.0)))))));
+    match k & 3 {
+        0 => (s,c), 1 => (c,-s), 2 => (-s,-c), _ => (-c,s),
+    }
+}
+
+// The host supplies aligned, disjoint Wasm ranges. There are two Mat slots
+// per node, local followed by world. All ranges have at most 32768 entries.
+// Destructuring gives the Wasm backend fixed slots for the component reads.
+// In particular it avoids emitting a checked indexing call per coefficient.
+fn compose(t: &[f64;9], m: &mut Mat) {
+    let [t0, t1, t2, t3, t4, t5, t6, t7, t8] = *t;
+    if t3==0.0 && t4==0.0 && t5==0.0 {
+        *m=[t6,0.0,0.0,0.0, 0.0,t7,0.0,0.0, 0.0,0.0,t8,0.0, t0,t1,t2,1.0];
+        return;
+    }
+    let (a,b) = trig(t3);
+    let (c,d) = trig(t4);
+    let (e,f) = trig(t5);
+    let (x,y,z) = (t6, t7, t8);
+    *m = [
+        d*f*x, (b*e+a*c*f)*x, (a*e-b*c*f)*x, 0.0,
+        -d*e*y, (b*f-a*c*e)*y, (a*f+b*c*e)*y, 0.0,
+        c*z, -a*d*z, b*d*z, 0.0,
+        t0, t1, t2, 1.0,
+    ];
+}
+
+// Dirty indices are unique. Neither rotations nor scales of static nodes
+// need to be re-read when an ancestor moves.
+pub fn prepare(input: usize, output: usize, queue: usize, n: usize) {
+    let changed = unsafe { std::slice::from_raw_parts(queue as *const u32,n) };
+    for &index in changed {
+        let i=index as usize;
+        unsafe {
+            let t = &*(input as *const [f64;9]).add(i);
+            let m = &mut *(output as *mut Mat).add(2*i);
+            compose(t,m);
+        }
+    }
+}
+
+fn multiply(a: &Mat, b: &Mat, m: &mut Mat) {
+    let [a0, a1, a2, _, a4, a5, a6, _, a8, a9, a10, _, a12, a13, a14, _] = *a;
+    let [b0, b1, b2, _, b4, b5, b6, _, b8, b9, b10, _, b12, b13, b14, _] = *b;
+
+    *m = [
+        a0*b0+a4*b1+a8*b2, a1*b0+a5*b1+a9*b2, a2*b0+a6*b1+a10*b2, 0.0,
+        a0*b4+a4*b5+a8*b6, a1*b4+a5*b5+a9*b6, a2*b4+a6*b5+a10*b6, 0.0,
+        a0*b8+a4*b9+a8*b10, a1*b8+a5*b9+a9*b10, a2*b8+a6*b9+a10*b10, 0.0,
+        a0*b12+a4*b13+a8*b14+a12, a1*b12+a5*b13+a9*b14+a13, a2*b12+a6*b13+a10*b14+a14, 1.0,
+    ];
+}
+
+// Each record has three u32 fields: parent, local dirty, world dirty.
+// Parent-first ordering lets us propagate a changed ancestor in one pass.
+pub fn world(meta: usize, output: usize, n: usize) {
+    let state=unsafe { std::slice::from_raw_parts_mut(meta as *mut [u32;3],n) };
+    let m=output as *mut Mat;
+    if n==0 { return; }
+    state[0][2]=state[0][1];
+    state[0][1]=0;
+    if state[0][2]!=0 { unsafe { *m.add(1)=*m; } }
+    for i in 1..n {
+        let [index,local,_]=state[i];
+        let parent=index as usize;
+        let [_,_,inherited]=state[parent];
+        let change=local | inherited;
+        state[i]=[index,0,change];
+        if change!=0 {
+            unsafe { multiply(&*m.add(2*parent+1),&*m.add(2*i),&mut *m.add(2*i+1)); }
+        }
+    }
+}
+
+fn normal(m: &Mat) -> [f64;9] {
+    let mut v = [
+        m[5]*m[10]-m[6]*m[9], m[6]*m[8]-m[4]*m[10], m[4]*m[9]-m[5]*m[8],
+        m[9]*m[2]-m[10]*m[1], m[10]*m[0]-m[8]*m[2], m[8]*m[1]-m[9]*m[0],
+        m[1]*m[6]-m[2]*m[5], m[2]*m[4]-m[0]*m[6], m[0]*m[5]-m[1]*m[4],
+    ];
+    let det = m[0]*v[0]+m[1]*v[1]+m[2]*v[2];
+    let factor = if det == 0.0 { 0.0 } else { 1.0 / det };
+    for i in 0..9 { v[i] *= factor; }
+    v
+}
+
+pub fn invert(address: usize) {
+    let m = unsafe { &mut *(address as *mut Mat) };
+    let v = normal(m);
+    let mut r = [0.0;16];
+    for i in 0..3 {
+        for j in 0..3 { r[i+4*j] = v[3*i+j]; }
+        r[12+i] = -(r[i]*m[12]+r[i+4]*m[13]+r[i+8]*m[14]);
+    }
+    r[15] = 1.0;
+    *m = r;
+}
+
+// Only visible meshes need GPU uniforms. Pack the inverse-transpose
+// cofactors directly into the float output, avoiding a temporary 3x3.
+fn pack(m: &Mat, out: &mut [f32;25]) {
+    let [m0, m1, m2, _, m4, m5, m6, _, m8, m9, m10, _, m12, m13, m14, _] = *m;
+    let x=m5*m10-m6*m9;
+    let y=m6*m8-m4*m10;
+    let z=m4*m9-m5*m8;
+    let det=m0*x+m1*y+m2*z;
+    let f=if det==0.0 {0.0} else {1.0/det};
+    *out = [
+        m0 as f32, m1 as f32, m2 as f32, 0.0,
+        m4 as f32, m5 as f32, m6 as f32, 0.0,
+        m8 as f32, m9 as f32, m10 as f32, 0.0,
+        m12 as f32, m13 as f32, m14 as f32, 1.0,
+        (x*f) as f32, (y*f) as f32, (z*f) as f32, ((m9*m2-m10*m1)*f) as f32,
+        ((m10*m0-m8*m2)*f) as f32, ((m8*m1-m9*m0)*f) as f32, ((m1*m6-m2*m5)*f) as f32, ((m2*m4-m0*m6)*f) as f32,
+        ((m0*m5-m1*m4)*f) as f32,
+    ];
+}
+
+pub fn view(camera: usize, matrices: usize, output: usize, indices: usize, n: usize) {
+    let inverse=unsafe { &*(camera as *const Mat) };
+    let list=unsafe { std::slice::from_raw_parts(indices as *const u32,n) };
+    let mut mv=[0.0;16];
+    for i in 0..n {
+        let slot=list[i] as usize;
+        unsafe {
+            multiply(inverse,&*(matrices as *const Mat).add(2*slot+1),&mut mv);
+            pack(&mv,&mut *(output as *mut [f32;25]).add(i));
+        }
+    }
+}
+
+pub fn perspective(address: usize, fov: f64, aspect: f64, near: f64, far: f64) {
+    let m = unsafe { &mut *(address as *mut Mat) };
+    let (s,c) = trig(fov * PI / 360.0);
+    *m = [0.0;16];
+    m[0] = c / (s*aspect);
+    m[5] = c/s;
+    m[10] = -(far+near)/(far-near);
+    m[11] = -1.0;
+    m[14] = -2.0*far*near/(far-near);
+}
+
+// Six flat faces with independent vertex normals and CCW winding.
+// Geometry output is split into positions, normals, then u16 indices.
+pub fn box_mesh(address: usize, w: f64, h: f64, d: f64) {
+    let buf = unsafe { std::slice::from_raw_parts_mut(address as *mut f32,144) };
+    let ids = unsafe { std::slice::from_raw_parts_mut((address+576) as *mut u16,36) };
+    let size = [w/2.0,h/2.0,d/2.0];
+    for face in 0..6 {
+        let axis = face / 2;
+        let sign = if face % 2 == 0 { 1.0 } else { -1.0 };
+        let u = [2,0,0][axis];
+        let v = [1,2,1][axis];
+        for corner in 0..4 {
+            let start = 12*face + 3*corner;
+            let col = if corner%2 == 0 { -1.0 } else { 1.0 };
+            let row = if corner<2 { -1.0 } else { 1.0 };
+            buf[start+axis] = (sign*size[axis]) as f32;
+            buf[start+u] = (size[u]*col*[ -sign, 1.0, sign ][axis]) as f32;
+            buf[start+v] = (size[v]*row*[ -1.0, sign, -1.0 ][axis]) as f32;
+            for k in 0..3 { buf[72+start+k] = if k == axis { sign as f32 } else { 0.0 }; }
+        }
+        for j in 0..6 { ids[6*face+j] = (4*face + [0,2,1,2,3,1][j]) as u16; }
+    }
+}
+
+pub fn sphere_mesh(address: usize, radius: f64, w: usize, h: usize) {
+    let stride = w+1;
+    let len = (h+1)*stride*3;
+    let buf = unsafe { std::slice::from_raw_parts_mut(address as *mut f32,len*2) };
+    let ids = unsafe { std::slice::from_raw_parts_mut((address+len*8) as *mut u16,6*w*(h-1)) };
+    let mut k = 0;
+    for j in 0..h+1 {
+        let (_,cy) = trig(PI*(j as f64)/(h as f64));
+        let y = radius * cy;
+        let r = (radius*radius - y*y).sqrt();
+        for i in 0..w+1 {
+            let (s,c) = trig(2.0*PI*(i as f64)/(w as f64));
+            let b = j*stride+i;
+            let xyz = [-r*c, y, r*s];
+            for t in 0..3 {
+                buf[3*b+t] = xyz[t] as f32;
+                buf[len+3*b+t] = (xyz[t]/radius) as f32;
+            }
+            if i<w && j<h {
+                if j>0 {
+                    ids[k] = (b+1) as u16;
+                    ids[k+1] = b as u16;
+                    ids[k+2] = (b+stride+1) as u16;
+                    k += 3;
+                }
+                if j+1<h {
+                    ids[k] = b as u16;
+                    ids[k+1] = (b+stride) as u16;
+                    ids[k+2] = (b+stride+1) as u16;
+                    k += 3;
+                }
+            }
+        }
+    }
+}
+
+// Exercise each entry point for the command-oriented MIR backend. The library
+// build removes this root after adding the actual WebAssembly exports.
+fn main() {
+    let mut data = [0.0f64;256];
+    let p = data.as_mut_ptr() as usize;
+    perspective(p, 60.0, 1.0, 0.1, 100.0);
+    invert(p);
+    box_mesh(p,1.0,1.0,1.0);
+    sphere_mesh(p,1.0,3,2);
+    prepare(p,p+128,p+512,0);
+    world(p,p+128,0);
+    view(p,p+128,p+512,p+1024,0);
+}

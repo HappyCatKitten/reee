@@ -1,0 +1,26 @@
+{
+  "name": "reee",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bash scripts/build.sh",
+    "dev": "npm run package && node scripts/server.js",
+    "test": "npm run package && node --test tests/*.test.js",
+    "bench": "node scripts/bench.js",
+    "package": "node scripts/package.js",
+    "preview": "node scripts/preview.js --save",
+    "native": "bash scripts/native.sh",
+    "report": "node scripts/report.js",
+    "scale": "node scripts/scale.js"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "5.3.2",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "binaryen": "132.0.0",
+    "esbuild": "0.28.2",
+    "playwright": "1.63.0",
+    "three": "0.187.0",
+    "wabt": "1.0.39"
+  }
+}

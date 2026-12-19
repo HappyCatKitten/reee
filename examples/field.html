@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reee · 10,000 blades</title>
+<style>
+  body { margin: 0; background:#0b0c13; color:#f8f8ff; font:14px system-ui; }
+  canvas { display:block; }
+  aside {position:fixed;top:24px;left:28px;display:grid;gap:6px;pointer-events:none}
+  b { font-size:22px;letter-spacing:-.7px }
+  output {font:12px monospace;color:#d1c9ff}
+  button {position:fixed;top:24px;right:24px;background:#1a1824;color:#fff;border:1px solid #878492;padding:10px 20px;border-radius:22px;cursor:pointer}
+</style>
+<aside><b>Reee / 10,000 blades</b><output>Loading WebGL 2…</output></aside>
+<button>Pause</button>
+<script type="module">
+  import * as E from '../dist/reee.mjs'
+
+  const scene = new E.Scene()
+  const camera = new E.PerspectiveCamera(42, 1, 0.1, 100)
+  const renderer = new E.WebGLRenderer({ antialias: true, alpha: true })
+  document.body.appendChild(renderer.domElement)
+
+  const field = new E.InstanceField(
+    new E.BoxGeometry(0.13, 0.025, 0.037), new E.MeshBasicMaterial(), 10000
+  )
+  const base = new E.Matrix4()
+  for (let i = 0; i < field.count; i++) {
+    const f = i / field.count, angle = i * 2.39996323
+    const r = 0.5 + 5.1 * Math.sqrt(f)
+    base.elements[12] = r * Math.cos(angle)
+    base.elements[13] = r * Math.sin(angle)
+    base.elements[14] = 0.45 * Math.sin(4 * angle + 1.8 * r)
+    field.setAt(i, {
+      base,
+      spin: [angle + r, 1.6 - 3.2 * f, 0, 0],
+      tint: [0.35 + 0.65 * (1 - f), 0.23 + 0.55 * f, 0.34 + 0.66 * Math.sin(f * 2.7)]
+    })
+  }
+  field.frustumCulled = false
+  scene.add(field)
+  const button = document.querySelector('button')
+  const label = document.querySelector('output')
+  let running = !matchMedia('(prefers-reduced-motion: reduce)').matches
+  let last = 0
+  function draw(ms) {
+    if (last && running) field.time += Math.min(0.05, (ms - last) / 1000)
+    last = ms
+    field.rotation.set(0.39 + 0.17 * Math.cos(field.time * 0.5), 0.1, field.time * 0.09)
+    renderer.render(scene, camera)
+    const {calls, uploadedBytes} = renderer.info.render
+    const text = calls + ' draw · ' + uploadedBytes + ' instance bytes uploaded'
+    if (label.textContent !== text) label.textContent = text
+  }
+  function resize() {
+    camera.aspect = innerWidth / innerHeight
+    camera.position.z = 16.8 / Math.min(1, camera.aspect)
+    camera.updateProjectionMatrix()
+    renderer.setSize(innerWidth, innerHeight)
+    draw(performance.now())
+  }
+  function play() {
+    last = 0
+    renderer.setAnimationLoop(running ? draw : null)
+    button.textContent = running ? 'Pause' : 'Play'
+  }
+  button.onclick = () => { running = !running; play() }
+  window.addEventListener('resize', resize)
+  resize()
+  play()
+</script>
+</html>

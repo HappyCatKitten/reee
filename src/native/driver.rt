@@ -1,0 +1,29 @@
+// The build prepends the exact browser world's source, excluding demo main().
+// Read one trusted pre-flattened snapshot, then time only propagation.
+use std::io::{Read,Write};
+use std::time::Instant;
+
+fn main() {
+    let n:usize=2562;
+    let mut meta=vec![[0u32;3];n];
+    let mut mats=vec![[0.0f64;16];n*2];
+    let m=meta.as_mut_ptr() as usize;
+    let p=mats.as_mut_ptr() as usize;
+    unsafe {
+        std::io::stdin().read_exact(std::slice::from_raw_parts_mut(m as *mut u8,n*12)).unwrap();
+        std::io::stdin().read_exact(std::slice::from_raw_parts_mut(p as *mut u8,n*256)).unwrap();
+    }
+    for _trial in 0..25 {
+        let start=Instant::now();
+        for _rep in 0..256 {
+            meta[0][1]=1;
+            world(m,p,n);
+        }
+        let ns=start.elapsed().as_nanos() as u64;
+        std::io::stdout().write_all(&ns.to_le_bytes()).unwrap();
+    }
+    unsafe {
+        std::io::stdout().write_all(std::slice::from_raw_parts(p as *const u8,n*256)).unwrap();
+        std::io::stdout().write_all(std::slice::from_raw_parts(m as *const u8,n*12)).unwrap();
+    }
+}

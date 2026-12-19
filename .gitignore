@@ -1,0 +1,8 @@
+node_modules/
+.deps/
+work/
+build/
+dist/
+
+docs/preview.png
+docs/preview.json

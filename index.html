@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reee · Engine benchmark</title>
+  <link rel="icon" href="data:,">
+  <style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 42 42" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M22 3 40 13 20 24 2 14Z"/><path d="m2 21 18 10 20-11M2 28l18 10 20-11"/></svg>
+    Reee <span class="version">v0.3</span>
+  </div>
+  <div class="actions">
+    <button id="scale" title="Test up to 100,000 cubes" aria-label="Scale test"><i data-icon="chip"></i><span>Scale test</span></button>
+    <button id="export" title="Export raw samples as JSON"><i data-icon="download"></i><span>Export JSON</span></button>
+    <button id="run" class="primary"><i data-icon="bolt"></i><span>Run benchmark</span></button>
+  </div>
+</header>
+<main>
+  <section class="viewport card">
+    <div id="stage">
+      <div class="tools">
+        <div class="switch" id="engine" aria-label="Preview engine" role="group">
+          <button data-engine="first" aria-pressed="true"><b></b><span>Reee GPU</span></button>
+          <button data-engine="second" aria-pressed="false"><b></b><span>Three.js</span></button>
+        </div>
+        <div class="buttons">
+          <button id="pause" title="Pause animation" aria-label="Pause animation"><i data-icon="pause"></i></button>
+          <button id="reset" title="Reset view" aria-label="Reset view"><i data-icon="reset"></i></button>
+          <button id="expand" title="Fullscreen" aria-label="Fullscreen"><i data-icon="expand"></i></button>
+        </div>
+      </div>
+      <div class="caption"><div><div class="eyebrow">TEST SCENE &nbsp; / &nbsp; 01</div><h1>Trefoil knot</h1></div>
+        <span><i data-icon="orbit"></i> Drag to orbit</span>
+      </div>
+    </div>
+    <div class="sceneStats">
+      <div><label for="meshes">Meshes</label>
+        <div class="select"><select id="meshes"><option>96</option><option>384</option><option value="1536" selected>1,536</option></select><i data-icon="down"></i></div>
+      </div>
+      <div><span>Triangles</span><strong id="triangles">—</strong></div>
+      <div><span>Draw calls</span><strong id="calls">—</strong></div>
+      <div><span>Live FPS</span><strong id="fps">—</strong></div>
+    </div>
+  </section>
+  <aside class="card">
+    <div class="panelHead">
+      <h2>Timings</h2>
+      <div class="switch" role="group" aria-label="Statistic">
+        <button data-stat="median" aria-pressed="true">Median</button>
+        <button data-stat="p95" aria-pressed="false">P95</button>
+      </div>
+    </div>
+    <div class="compare">
+      <label>Engine<select id="candidate"></select></label>
+      <button id="swap" title="Swap engines" aria-label="Swap engines"><i data-icon="swap"></i></button>
+      <label>Baseline<select id="reference"></select></label>
+    </div>
+    <div class="hint">Time in ms · Change relative to baseline</div>
+    <div id="metrics"></div>
+    <div id="parity"><i data-icon="check"></i><div><strong id="match"></strong><small id="checkDetails"></small></div></div>
+    <div class="runNote"><span id="source"></span><button id="method">Method <i data-icon="info"></i></button></div>
+    <div role="status" id="status"></div>
+  </aside>
+</main>
+<footer><span><i data-icon="chip"></i><span id="gpu"></span></span><span id="benchInfo">WebGL 2 &nbsp; / &nbsp; 640 × 480 &nbsp; / &nbsp; 360 frames per engine</span></footer>
+<dialog id="scales">
+  <div class="panelHead"><h2>One draw, up to 100,000 cubes</h2><button id="dismiss" aria-label="Close scale test"><i data-icon="close"></i></button></div>
+  <p>Median frame time in milliseconds. Each engine draws the same spinning cubes. Three.js either updates matrices on the CPU or animates them with a custom GPU shader. Reee runs its built-in GPU animation.</p>
+  <div id="gridResults"></div>
+  <p id="scaleNote" role="status"></p>
+  <div class="actions"><button id="scaleRun" class="primary">Run all sizes</button><button id="scaleExport">Export JSON</button></div>
+</dialog>
+<dialog id="details">
+  <div class="panelHead"><h2>Benchmark method</h2><button id="close" aria-label="Close"><i data-icon="close"></i></button></div>
+  <p id="environment"></p>
+  <p>Rattle runs as WebAssembly with a JavaScript API and WebGL 2 renderer. Three.js r187 runs the same scene, shaders and animation. Frustum culling and antialiasing are off. All six variants run on each click. Each variant is checked against Three.js.</p>
+  <p><b>Percentages</b> show elapsed time saved relative to the selected baseline. Half the time appears as 50% faster. Small differences can fall within run-to-run variation.</p>
+  <p><b>Rattle scalar</b> uses the optimized Rattle build. <b>Reee SIMD</b> adds hand-written WebAssembly for world, view and normal matrices. <b>Batched SIMD</b> groups the same meshes into two instanced draws with per-instance transforms and tints. <b>Reee GPU</b> keeps the motion parameters on the GPU and animates the two groups in vertex shaders. The remaining variants make one draw per mesh. <b>Rattle 0.1</b> is the original MVP.</p>
+  <p><b>Scene creation</b> includes geometry, objects and materials. It excludes GPU uploads and engine startup. Each trial takes 24 samples per engine.</p>
+  <p><b>CPU update</b> measures animation and world matrices, averaged over 12 updates. Reee GPU defers per-instance math to the full frame. Very brief updates may fall below timer precision.</p>
+  <p><b>Full frame</b> includes animation, transforms, drawing and a one-pixel readback to wait for completion. It excludes display refresh. Live FPS reflects the separate, antialiased preview.</p>
+  <p>Recorded results pool three trials. A local run replaces the selected result with one trial. In each trial, after 24 warm-up frames, twelve blocks of ten measured frames rotate engine order. For each trial we compare four 640 × 480 images and check the draw and triangle counts.</p>
+  <p id="native"></p>
+  <button id="licenses">Download third-party notices</button>
+</dialog>
+<script type="module">/*APP*/</script>
+</body></html>
