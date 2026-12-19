@@ -1,0 +1,43 @@
+{
+  "revision": "7e89746a687bb88271253698fa108b1dd59825d0",
+  "browser": "153.0.8010.12",
+  "three": {
+    "UnitTests": {
+      "passed": 1981,
+      "failed": 1,
+      "skipped": 0,
+      "todo": 1,
+      "total": 1983,
+      "failures": [
+        "Nodes / TSL / math library / mod(): integer truncated vs. float floored semantics diverge on negative operands [webgl]"
+      ]
+    },
+    "UnitTestsAddons": {
+      "passed": 145,
+      "failed": 0,
+      "skipped": 0,
+      "todo": 0,
+      "total": 145,
+      "failures": []
+    }
+  },
+  "adapter": "intel gen-12lp ",
+  "reee": {
+    "UnitTests": {
+      "passed": 1982,
+      "failed": 0,
+      "skipped": 0,
+      "todo": 1,
+      "total": 1983,
+      "failures": []
+    },
+    "UnitTestsAddons": {
+      "passed": 145,
+      "failed": 0,
+      "skipped": 0,
+      "todo": 0,
+      "total": 145,
+      "failures": []
+    }
+  }
+}

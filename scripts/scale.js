@@ -19,7 +19,7 @@ try {
       const result = await page.evaluate(async (n) => {
         const { scale } = await import('/src/scale.js')
         return scale(
-          await import('/dist/reee.mjs'),
+          await import('/dist/reee-fast.mjs'),
           await import('/node_modules/three/build/three.module.js'),
           n
         )

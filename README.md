@@ -2,109 +2,100 @@
 
 # Reee
 
-Reee is a small 3D engine for the browser with a Three.js-style scene graph. [Rattle](https://github.com/anthropics/rattle) handles scene math and mesh generation through WebAssembly. WebGL 2 animates repeated objects on the GPU. The standalone engine is one JavaScript module with the Wasm embedded. It runs without Three.js.
+Reee is a Three.js r187 distribution with Rattle acceleration for bulk geometry and an optional lightweight renderer for large groups of animated objects. It keeps the Three.js JavaScript implementation of the public API, renderers and add-ons. Seven geometry methods can dispatch work to Rattle compiled to WebAssembly.
 
-[**Download Reee v0.3.0**](https://github.com/HappyCatKitten/reee/releases/tag/v0.3.0) · [Benchmark report](docs/BENCHMARK.md) · [10,000-blade example](examples/field.html) · [Build from source](#build-and-test)
+[**Download v0.4.0**](https://github.com/HappyCatKitten/reee/releases/tag/v0.4.0) · [Benchmark report](docs/BENCHMARK.md) · [Fast renderer API](docs/FAST.md) · [Build from source](#build-and-test)
 
-## Try it offline
+## Try it
 
-Download the release ZIP, extract it, then open either HTML file in a WebGL 2 browser.
+Extract the release ZIP and open the HTML files inside `dist/`. They work offline in a WebGL 2 browser.
 
-- **Blades.html** animates 10,000 objects in one draw. Once the GPU has the initial data, the counter should read zero instance bytes uploaded as the animation plays.
-- **Reee.html** compares six renderers on a trefoil knot. Drag to orbit, pause a pose, change the mesh count, or switch between engines. **Run benchmark** measures all six at the selected size. **Scale test** compares three single-draw implementations up to 100,000 cubes. Each test has its own JSON export. Refreshing restores the recorded measurements.
+- **Studio.html** uses the full API. Change the metal finish, orbit the sculpture, click a ring, or switch the lighting. The [example](src/gallery.js) uses physical materials, shadows, an environment map, picking and post-processing.
+- **Reee.html** compares seven configurations. Choose **Reee API** against **Three.js** for a comparison with identical application code. **Reee GPU** uses the specialized instanced renderer. **Scale test** runs up to 100,000 cubes. Both tests can export raw JSON.
+- **Blades.html** runs 10,000 animated objects in a single draw with `reee/fast`. Time updates require no instance buffer uploads after setup.
 
-## How fast is it?
+## Install
 
-At **1,536 animated meshes**, Reee GPU took **2.155 ms** per frame, down **30.2%** from Three.js r187 at **3.087 ms** and **47.7%** from the original Rattle prototype at **4.117 ms**. All three drew 178,176 triangles. Reee GPU drew the plates and beads in two batches. Three.js and the prototype made 1,536 calls. With the same one-draw-per-mesh strategy as Three.js, Reee SIMD took **2.580 ms**, a **16.4%** reduction.
+Install the versioned npm archive directly from the GitHub release. TypeScript users can also install matching declarations.
 
-### One draw on each engine
-
-The second test isolates a different question. What happens when all engines already use instancing? The CPU baseline updates Three.js instance matrices each frame. The GPU baseline uses Three.js with a custom vertex shader and static matrices. Reee uses its built-in compact instance format.
-
-| Spinning cubes | Reee GPU | Three.js CPU updates | Time saved | Three.js GPU shader | Time saved |
-|---:|---:|---:|---:|---:|---:|
-| 1,536 | 0.648 ms | 1.197 ms | 45.9% | 0.867 ms | 25.4% |
-| 10,000 | 1.070 ms | 2.693 ms | 60.3% | 1.313 ms | 18.5% |
-| 50,000 | 2.015 ms | 7.138 ms | 71.8% | 2.945 ms | 31.6% |
-| 100,000 | **4.127 ms** | 14.945 ms | **72.4%** | 5.312 ms | **22.3%** |
-
-These are pooled medians from three trials in Chrome 153 on Linux, using an i7-13620H and Intel Mesa RPL-P graphics. Frames include animation, drawing and synchronous one-pixel readback at 640 × 480. Percentages use unrounded elapsed times. At 100,000 cubes the Reee trial medians ranged from 2.512 to 5.137 ms. Results depend on the driver, hardware, workload and shader implementation. A different Three.js shader or buffer layout can change the comparison.
-
-All 252 image comparisons passed. The trefoil GPU path had at most two pixels per frame differing from Three.js by more than two channel levels. See [method and P95](docs/BENCHMARK.md), [trefoil samples](docs/results.json) and [scale samples](docs/scale.json).
-
-## Use Reee in a page
-
-Copy `reee.mjs` and the notices from the release next to your HTML. Serve the folder over HTTP. The module automatically selects the SIMD kernels where available.
-
-```html
-<!doctype html>
-<title>Reee</title>
-<body>
-<script type="module">
-  import * as E from './reee.mjs'
-
-  const scene = new E.Scene()
-  const camera = new E.PerspectiveCamera(54, 4 / 3, 0.1, 100)
-  camera.position.z = 5
-  const renderer = new E.WebGLRenderer({ antialias: true })
-  renderer.setSize(640, 480)
-  document.body.appendChild(renderer.domElement)
-
-  const field = new E.InstanceField(
-    new E.BoxGeometry(1, 0.4, 0.4), new E.MeshNormalMaterial(), 3
-  )
-  const base = new E.Matrix4()
-  for (let i = 0; i < field.count; i++) {
-    base.elements[12] = (i - 1) * 1.6
-    field.setAt(i, { base, spin: [0, 1 + i, 0, 0] })
-  }
-  scene.add(field)
-  renderer.setAnimationLoop(ms => {
-    field.time = ms / 1000
-    renderer.render(scene, camera)
-  })
-</script>
-</body>
+```sh
+npm install https://github.com/HappyCatKitten/reee/releases/download/v0.4.0/reee-0.4.0.tgz
+npm install -D @types/three@0.187.0
 ```
 
-For individual objects, use `new E.Mesh(geometry, material)` and change `mesh.position`, `mesh.rotation` and `mesh.scale` with `.set(x, y, z)` or individual components. Add a `Group` to move children together. Read the [trefoil source](src/scene.js) for both approaches.
+With a bundler, change the package name in your imports, including any add-ons.
 
-## GPU animation API
+```js
+import * as THREE from 'reee'
+import { OrbitControls } from 'reee/addons/controls/OrbitControls.js'
+import { GLTFLoader } from 'reee/addons/loaders/GLTFLoader.js'
 
-`InstanceField(geometry, material, count)` represents many copies as one scene node. `field.setAt(index, changes)` copies only the supplied properties. Set `field.time` in seconds. Use radians for angles and positive scales.
+const scene = new THREE.Scene()
+const camera = new THREE.PerspectiveCamera(45, 4 / 3, 0.1, 100)
+camera.position.z = 5
+const renderer = new THREE.WebGLRenderer({ antialias: true })
+renderer.setSize(800, 600)
+document.body.appendChild(renderer.domElement)
+const controls = new OrbitControls(camera, renderer.domElement)
+const geometry = new THREE.TorusKnotGeometry(1, 0.3, 256, 64)
+geometry.computeVertexNormals()
+const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0xff753d }))
+scene.add(mesh, new THREE.HemisphereLight(0xfffaff, 0x62558a, 3))
+renderer.setAnimationLoop(ms => {
+  mesh.rotation.y = ms * 0.0004
+  controls.update()
+  renderer.render(scene, camera)
+})
+```
 
-| Property | Values | Meaning |
-|---|---|---|
-| `base` | Matrix4 or 16 numbers | Column-major local affine transform. Defaults to identity. |
-| `spin` | [angle, speed, amplitude, phase] | Z rotation by `angle + speed*t + amplitude*sin(phase+t)`. |
-| `offset` | [x, y, z] | Displacement in the rotating local frame. |
-| `scale` | [x, y, z] | Per-axis scale, initially one. |
-| `pulse` | [amplitude, phase, frequency] | Adds `amplitude*cos(phase+frequency*t)` to Y scale. |
-| `tint` | [r, g, b] | RGB components in [0, 1]. Initially copied from the material. |
+For browser modules without a bundler, serve the ZIP over HTTP. [Studio's import map](examples/gallery.html) shows the required paths. For a single-file WebGL build without add-ons, use `dist/reee-standalone.mjs`. The modular `dist/reee.mjs` needs its neighboring files. Keep the third-party notices with either build.
 
-Translation and constant spin use **32 bytes per instance on the GPU**. Adding a general transform switches the field to a 128-byte format. CPU staging uses 128 bytes per instance in both modes. Edits upload the span from the first changed instance to the last. Changing time alone requires no instance buffer upload. Read `renderer.info.render` for submitted calls, triangles and instance bytes uploaded.
+## Compatibility
 
-GPU frustum checks are on by default for fields. The vertex shader rejects out-of-view bounds before shading. Submitted counts still include those instances. Set `field.frustumCulled = false` for an entirely visible field or a shader that displaces vertices outside the geometry bounds. Release field buffers with `field.dispose()`, shared geometry with `geometry.dispose()` and renderer resources with `renderer.dispose()`.
+| Import | Coverage |
+|---|---|
+| `reee` | All 443 r187 root exports, including geometry, math, lighting, textures, materials, animation, skinning, cameras, audio, picking and WebGL rendering |
+| `reee/webgpu` | 637 exports, including WebGPURenderer and node materials |
+| `reee/tsl` | 819 shader language exports |
+| `reee/addons`, `reee/addons/*`, `reee/examples/jsm/*` | The packaged r187 add-ons, including controls, loaders, exporters and post-processing |
+| `reee/src/*` | Source imports matching the r187 directory layout |
+| `reee/kernels` | `geometryStats()` and `enableGeometry(boolean)` for diagnostics |
+| `reee/fast` | The separate [v0.3-style renderer](docs/FAST.md), including InstanceField and BatchedRenderer |
 
-## Scope and implementation
+Use a single module graph. Mixing stock Three.js with Reee in one app can split caches and cause `instanceof` checks to fail. The benchmark intentionally loads both. As with Three.js, models, external decoder paths, WebGPU device support and browser permissions depend on your application.
 
-This release covers the core rendering subset of the Three.js API. It supports opaque indexed boxes and spheres, XYZ Euler transforms, a perspective camera, groups, visibility, basic RGB and normal materials, and custom shaders. It omits audio, asset loaders, textures, PBR lighting, shadows, skinning, picking and WebGPU. A graph holds 32,768 nodes. A field uses one node regardless of instance count. Spheres are limited to 65,536 vertices.
+**Verification on Chrome 153, Linux, Intel graphics** — [r187's unit suites](docs/upstream.json) passed 1,982 core and 145 add-on tests with zero failures and one upstream TODO. Stock r187 failed one WebGL signed-remainder test on the same machine. Reee generates a signed remainder using unsigned magnitudes for that GLSL operation. The WebGPU and WebGL paths ran on the Intel adapter with explicit Chromium flags. These checks cover the pinned release and this environment. Other drivers, third-party plug-ins and individual assets can behave differently.
 
-- [Rattle kernels](src/core/engine.rt) implement transforms, projection, camera inversion, normal matrices and geometry generation. [WebAssembly SIMD](src/core/simd.wat) accelerates matrix propagation and view packing. The [native AVX comparison](src/native/world.S) runs separately on Linux.
-- [Scene graph](src/rattle.js) tracks changed transforms and caches one active graph plus a standalone camera. Re-read matrix views after switching roots or editing the hierarchy. Keep camera scale at one.
-- [WebGLRenderer](src/renderer.js) handles ordinary meshes and [GPU fields](src/field.js). Ordinary custom materials support float and vec3 uniforms. Fields allow a single optional fragment uniform named `vec3 tint`. Use the built-in matrix names and a `void main()` vertex entry point.
-- `BatchedRenderer` is a separate option for reorderable opaque meshes. It needs one compatible shader pair per geometry and a single vec3 tint uniform. Use `WebGLRenderer` for fields.
-- [Trefoil](src/benchmark.js) and [scale](src/scale.js) share camera, motion and geometry within each workload. The GPU and CPU versions evaluate the same motion in different places. Three.js is a development dependency used for the tests and comparison viewer.
+## What runs in Rattle?
+
+The [geometry kernels](src/core/geometry.rt) process compatible packed float32 triples for `BufferAttribute.applyMatrix3`, `applyMatrix4`, `applyNormalMatrix`, `transformDirection`, `Box3.setFromBufferAttribute`, `BufferGeometry.computeVertexNormals` and `normalizeNormals`. The [dispatch code](src/accelerate.js) preserves the JavaScript path for small or unsupported inputs and environments that disallow Wasm. The full engine keeps upstream scene traversal, materials and rendering. The fast engine additionally uses Rattle for scene transforms, camera math and mesh construction, plus handwritten Wasm SIMD and GPU instance animation.
+
+### Results on this machine
+
+| Median elapsed time | Reee | Three.js | Time saved |
+|---|---:|---:|---:|
+| Recompute normals, 66,049 vertices | 3.755 ms | 7.340 ms | **48.8%** |
+| Rotate the same geometry | 1.180 ms | 1.688 ms | **30.1%** |
+| Normalize normals | 0.600 ms | 0.720 ms | **16.7%** |
+| Compute bounds | 0.460 ms | 0.490 ms | **6.1%** |
+| Full API, 1,536 meshes in the seven-way run | 2.995 ms | 3.085 ms | **2.9%** |
+| Fast GPU, 1,536 meshes in two draws | 2.523 ms | 3.085 ms | **18.2%** |
+| Fast GPU, 100,000 cubes vs a custom Three.js GPU shader | 3.922 ms | 4.973 ms | **21.1%** |
+| Fast GPU, 100,000 cubes vs CPU-updated Three.js instancing | 3.922 ms | 13.283 ms | **70.5%** |
+
+The 2.9% frame difference is small relative to variation between trials. The trefoil scene does little geometry processing after construction. The fast GPU version batches its 1,536 meshes into two draws. The 100,000-cube comparison uses one draw per engine. Percentages use unrounded elapsed times. Hardware, precision and runtime load affect results. See [method, P95 and slower cases](docs/BENCHMARK.md), [geometry samples](docs/api-benchmark.json), [trefoil samples](docs/results.json) and [scale samples](docs/scale.json).
 
 ## Build and test
 
-The release includes prebuilt browser files. To rebuild from source, use x86-64 Linux with AVX2, Node.js (tested on 26.7.0), npm, Bash, curl, tar, sha256sum and Bubblewrap with user namespaces enabled. Chrome needs WebGL 2 and Wasm SIMD for the full comparison. The optional native test also uses GCC and taskset.
+The ZIP and npm archive include prebuilt files. A Git checkout needs a local build. To rebuild from source, use x86-64 Linux with AVX2, Node.js (tested on 26.7.0), npm, Bash, curl, tar, sha256sum and Bubblewrap with user namespaces enabled. Chrome needs WebGL 2 and Wasm SIMD for the full comparison. The upstream tests use Git and require a working WebGPU adapter as well as WebGL 2. The optional native test uses GCC and taskset.
 
 ```sh
 npm ci
 npx playwright install chromium
 npm run build
 npm test
+npm run test:upstream
+npm run bench:api
 npm run bench
 npm run scale
 npm run native
@@ -115,11 +106,11 @@ npm run dev
 ```
 
 - The build downloads the two pinned tool archives into `.deps/`, checks their SHA-256 digests and runs compilation inside Bubblewrap. [setup.sh](scripts/setup.sh) gives the release URLs and digests. The scripts pin the native compiler binary separately.
-- [build.sh](scripts/build.sh) runs the Rattle compiler to MIR and the community WebAssembly backend, exports seven named kernels, removes the command entry point and optimizes with Binaryen. The script also builds the SIMD module from WebAssembly text.
-- Tests package the module and check numeric parity, scene behavior and standalone cube rendering. The benchmark replaces [results.json](docs/results.json) after all trials succeed. The scale test updates [scale.json](docs/scale.json). The native test replaces docs/native.json. The report script checks the stored statistics and regenerates docs/BENCHMARK.md. Package again after a benchmark to embed the new numbers. Preview refreshes the cover, checks controls and export, and captures a narrow layout under `work/`. Dev serves the packaged viewer at http://127.0.0.1:5173.
-- `.deps/`, `node_modules/`, `build/` and `dist/` can be regenerated with the commands above. No build step needs `work/`.
+- [build.sh](scripts/build.sh) runs the Rattle compiler to MIR and the community WebAssembly backend, exports seven named kernels, removes the command entry point and optimizes with Binaryen. The script also builds the SIMD module from WebAssembly text and compiles the separate geometry kernels. [compat.js](scripts/compat.js) creates the r187 distribution from the pinned npm package.
+- Tests package both modules and check API signatures, rendering, loaders, geometry and TypeScript. The upstream command fetches a pinned sparse checkout of the tests and fixtures into `work/` and runs both engines. The benchmark replaces [results.json](docs/results.json) after all trials succeed. The scale test updates [scale.json](docs/scale.json). The native test replaces docs/native.json. The report script checks the stored statistics and regenerates docs/BENCHMARK.md. Package again after a benchmark to embed the new numbers. Preview refreshes the cover, checks controls and export, and captures a narrow layout under `work/`. Dev serves the packaged viewer at http://127.0.0.1:5173.
+- `.deps/`, `node_modules/`, `build/` and `dist/` can be regenerated with the commands above. The project rebuilds without any existing `work/` contents.
 
-## Toolchain and scope
+## Toolchain and provenance
 
 The compiler is an [unofficial binary build](https://github.com/oh-meh/rattle-unofficial-build/releases/tag/3237c14-1) of [Anthropic Rattle at 3237c1496](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56). The browser target comes from [rattle-wasm v0.1.0](https://github.com/mikamika06/rattle-wasm/releases/tag/v0.1.0). Both are research tools. This project uses Rattle's Rust dialect and raw pointers at the Wasm boundary. The build performs no formal proof checking. Treat this as a local prototype for trusted inputs.
 

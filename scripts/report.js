@@ -12,7 +12,7 @@ const exact = total.filter((c) => c.meanAbsoluteError === 0).length
 const r = results.find((r) => r.count === 1536)
 const change = (key, ref, metric = 'frame') =>
   comparison(r.samples[key][metric].median, r.samples[ref][metric].median)
-add('# Reee 0.3 · Results on ' + r.recorded.slice(0, 10))
+add('# Reee 0.4 · Results on ' + r.recorded.slice(0, 10))
 add(
   'Reee GPU completed the 1,536-mesh frame **' +
     change('gpu', 'mvp') +
@@ -22,6 +22,43 @@ add(
 )
 add(
   'Percentages measure the change in elapsed time, calculated as 100 × (baseline time − engine time) / baseline time. Positive savings are labelled faster. All percentages use unrounded samples. A 50% reduction in time doubles throughput.'
+)
+add('## Full API and geometry')
+const api = JSON.parse(fs.readFileSync('docs/api-benchmark.json'))
+const apiTable = [
+  '| Workload | Reee median ms | Three.js median ms | Reee vs Three.js | Reee P95 ms | Three.js P95 ms |',
+  '|:---|---:|---:|---:|---:|---:|'
+]
+for (const [id, title] of Object.entries({
+  transform: 'Rotate geometry',
+  bounds: 'Compute bounds',
+  normals: 'Rebuild vertex normals',
+  normalize: 'Normalize normals',
+  frame: 'Trefoil frame, two-engine run'
+})) {
+  const row = api.tests[id]
+  for (const key of ['reee', 'three']) {
+    const raw = stats(api.trials.flatMap((t) => t.rows[id][key]))
+    assert.equal(raw.median, row[key].median)
+    assert.equal(raw.p95, row[key].p95)
+  }
+  assert.equal(row.delta, comparison(row.reee.median, row.three.median))
+  apiTable.push(
+    '| ' +
+      [
+        title,
+        num(row.reee.median),
+        num(row.three.median),
+        row.delta,
+        num(row.reee.p95),
+        num(row.three.p95)
+      ].join(' | ') +
+      ' |'
+  )
+}
+add(apiTable.join('\n'))
+add(
+  'The full API uses r187 plus Rattle geometry kernels. This separate two-engine run uses identical API calls on a 256 × 256 segment sphere with 66,049 vertices. Each trial discards 16 calls per operation and engine, then alternates ten blocks of six measured calls. All position and normal elements and computed bounds matched after each trial. The frame row uses the same 1,536-mesh trefoil, 24 warm-up frames and 40 measured frames per trial and engine. This scene does little bulk geometry work while rendering. Its small timing differences fall within ordinary run variation. See [the two-engine samples](api-benchmark.json).'
 )
 add('## Full frames')
 const table = [
@@ -54,7 +91,7 @@ for (const result of results) {
 }
 add(table.join('\n'))
 add(
-  'Batched SIMD uploads transforms and tints each frame. Reee GPU stores motion parameters on the device and evaluates transforms in the vertex shader. Both use two instanced draws. The other four modes use one draw per mesh. The frame comparison therefore includes differences in draw strategy.'
+  'Batched SIMD uploads transforms and tints each frame. Reee GPU stores motion parameters on the device and evaluates transforms in the vertex shader. Both use two instanced draws. The other five modes use one draw per mesh. The frame comparison therefore includes differences in draw strategy.'
 )
 add('## One draw per engine')
 const scale = JSON.parse(fs.readFileSync('docs/scale.json'))
@@ -158,10 +195,10 @@ add(
     '. The common scene code uses the same fixed animation times, camera, lighting expressions and geometry. WebGL 2 at 640 × 480 with antialiasing and frustum culling disabled. The measurements apply to the tested workloads and device.'
 )
 add(
-  'Three trials per size, each in a fresh page. The size order rotates. Each trial warms up for 24 frames, then rotates all six engines over twelve blocks of ten frames so each position occurs twice. Medians and nearest-rank P95 pool samples across trials. Each engine has 360 measured frames per size. Differences smaller than run-to-run variation are inconclusive, particularly at low object counts.'
+  'Three trials per size, each in a fresh page. The size order rotates. Each trial warms up for 24 frames, then rotates all seven engines over fourteen blocks of ten frames so each position occurs twice. Medians and nearest-rank P95 pool samples across trials. Each engine has 420 measured frames per size. Differences smaller than run-to-run variation are inconclusive, particularly at low object counts.'
 )
 add(
-  'Creation times cover 72 constructions per size, including initial animation but excluding module loading, GPU upload and shader compilation. Ordinary meshes bind their matrix views on first update. GPU mode also builds static anchor matrices at construction. Creation cost alone does not measure time to first frame. SIMD and scalar share creation code.'
+  'Creation times cover 84 constructions per size, including initial animation but excluding module loading, GPU upload and shader compilation. Ordinary meshes bind their matrix views on first update. GPU mode also builds static anchor matrices at construction. Creation cost alone does not measure time to first frame. SIMD and scalar share creation code.'
 )
 add(
   'CPU update timings include animation plus scene and camera world updates. Reee GPU defers per-instance math to the vertex shader, so only full frames include this cost. Each sample averages 12 successive updates. Full frames include animation, transform updates, drawing and one-pixel synchronous readback. Display refresh is excluded. Do not add the two timings together.'

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reee • Finish studio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111119;font:14px system-ui,sans-serif;color:#f6f5f3;overflow:hidden}
+canvas{display:block;touch-action:none;position:absolute;inset:0}
+header,footer{position:absolute;left:4vw;right:4vw;display:flex;justify-content:space-between;align-items:center;gap:14px;pointer-events:none}
+header{top:5vh}footer{bottom:5vh;align-items:flex-end}
+h1{font-size:clamp(22px,3vw,34px);font-weight:550;letter-spacing:-.04em;margin:8px 0}
+small,output{font:11px monospace;letter-spacing:.08em;text-transform:uppercase;color:#b8b8c5}
+b{font-size:23px;margin-right:15px;letter-spacing:-.06em}
+div[role=group],nav{display:flex;gap:9px;flex-wrap:wrap}
+button{color:#fff;font:inherit;border:1px solid #ffffff38;background:#101118c9;border-radius:22px;cursor:pointer;padding:9px 16px;pointer-events:auto}
+button:hover{border-color:white}
+button[data-paint]{width:34px;height:34px;background:var(--swatch);border:3px solid #16161b;padding:0}
+button[aria-pressed=true]{outline:1.5px solid white;outline-offset:1px}
+#status{position:absolute;top:11vh;left:4vw;color:#ffc6a5}
+@media(max-width:680px){footer{flex-direction:column;align-items:start;bottom:3vh}header{top:3vh}output,header small{display:none}button{font-size:12px;padding:8px 12px}}
+</style>
+<body>
+<canvas aria-label="Interactive iridescent kinetic sculpture"></canvas>
+<header><div><b>Reee</b><small>04 / Material study</small></div><output></output></header>
+<div id="status" role="status"></div>
+<footer>
+  <div>
+    <small>Drag to orbit · Select a ring</small>
+    <h1>Ember copper</h1>
+    <div role="group" aria-label="Surface finish">
+      <button data-paint="Ember copper" style="--swatch:#ff733a" aria-label="Ember copper" aria-pressed="true"></button>
+      <button data-paint="Ultramarine" style="--swatch:#5860ff" aria-label="Ultramarine"></button>
+      <button data-paint="Glacier mint" style="--swatch:#76f6d4" aria-label="Glacier mint"></button>
+      <button data-paint="Moon silver" style="--swatch:#efeeea" aria-label="Moon silver"></button>
+    </div>
+  </div>
+  <nav><button id="lights">Warm light</button><button id="spin">Pause</button><button id="reset">Reset view</button></nav>
+</footer>
+<script type="importmap">{"imports":{"reee":"../dist/reee.mjs","reee/addons/":"../dist/examples/jsm/","reee/kernels":"../dist/kernels.mjs"}}</script>
+<script type="module" src="../src/gallery.js"></script>
+</body></html>

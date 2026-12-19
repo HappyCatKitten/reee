@@ -15,7 +15,7 @@ export async function serve(port = 0) {
       return
     }
     if (
-      !/^(index\.html|examples\/field\.html|dist\/reee\.mjs|src\/[\w-]+\.(js|css)|tests\/fixtures\/mvp-0\.1\.0\.mjs|build\/(engine|simd)\.wasm|node_modules\/three\/build\/three\.(module|core)\.js|docs\/results\.json)$/.test(
+      !/^(index\.html|examples\/(field|gallery)\.html|dist\/(?:[\w.-]+\/)*[\w.-]+\.(?:js|mjs|wasm)|src\/[\w-]+\.(js|css)|tests\/fixtures\/mvp-0\.1\.0\.mjs|build\/(engine|simd)\.wasm|node_modules\/three\/build\/three\.(module|core|tsl|webgpu)\.js|docs\/results\.json)$/.test(
         name
       )
     ) {

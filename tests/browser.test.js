@@ -14,7 +14,7 @@ test('Standalone module draws the same spinning cubes as Three.js', async () => 
     await page.goto(server.url + '/test.html')
     const checks = await page.evaluate(async () => {
       const engines = [
-        await import('/dist/reee.mjs'),
+        await import('/dist/reee-fast.mjs'),
         await import('/node_modules/three/build/three.module.js')
       ]
       const frames = engines.map((E) => {

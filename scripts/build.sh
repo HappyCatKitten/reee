@@ -25,3 +25,4 @@ wasm-opt build/scalar.wasm --enable-bulk-memory --enable-nontrapping-float-to-in
 wat2wasm src/core/simd.wat -o build/simd-raw.wasm
 wasm-opt build/simd-raw.wasm --enable-bulk-memory --enable-simd --enable-multivalue --always-inline-max-function-size=350 --inlining-optimizing -O3 -o build/simd.wasm
 node -e 'const m=new WebAssembly.Module(require("fs").readFileSync("build/engine.wasm"));console.log(WebAssembly.Module.imports(m),WebAssembly.Module.exports(m))'
+bash scripts/geometry.sh

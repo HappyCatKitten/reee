@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { serve } from '../scripts/server.js'
-import { InstanceField, MeshBasicMaterial } from '../dist/reee.mjs'
+import { InstanceField, MeshBasicMaterial } from '../dist/reee-fast.mjs'
 
 test('InstanceField validates edits before mutating data', () => {
   const material = new MeshBasicMaterial()
@@ -26,7 +26,7 @@ test('GPU fields retain descriptors, switch layouts, mix with meshes and release
     const page = await browser.newPage()
     await page.goto(server.url + '/test.html')
     const result = await page.evaluate(async () => {
-      const E = await import('/dist/reee.mjs')
+      const E = await import('/dist/reee-fast.mjs')
       const scene = new E.Scene(),
         camera = new E.PerspectiveCamera(60, 1, 0.1, 10)
       camera.position.z = 3

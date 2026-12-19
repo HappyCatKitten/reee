@@ -1,5 +1,6 @@
 import { createRattle } from './rattle.js'
 export const names = {
+  reee: 'Reee API',
   gpu: 'Reee GPU',
   simd: 'Reee SIMD',
   rattle: 'Rattle scalar',
@@ -8,7 +9,7 @@ export const names = {
   mvp: 'Rattle 0.1'
 }
 
-export async function variants(wasm, simd, three, mvp) {
+export async function variants(wasm, simd, three, mvp, reee) {
   const rattle = await createRattle(wasm)
   const fast = await createRattle(wasm, simd)
   // Use separate arenas so switching variants cannot evict other scene caches.
@@ -16,7 +17,7 @@ export async function variants(wasm, simd, three, mvp) {
   batch.WebGLRenderer = batch.BatchedRenderer
   const gpu = await createRattle(wasm, simd)
   gpu.gpuMode = true
-  return { rattle, simd: fast, batch, gpu, three, mvp }
+  return { rattle, simd: fast, batch, gpu, three, mvp, reee }
 }
 
 export function comparison(value, baseline) {

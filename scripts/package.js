@@ -1,3 +1,4 @@
+import { compatibility } from './compat.js'
 import fs from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { build } from 'esbuild'
@@ -29,6 +30,7 @@ const compile = async (file) =>
       target: 'es2022'
     })
   ).outputFiles[0].text
+await compatibility()
 const js = await compile('src/app.js'),
   css = await compile('src/style.css')
 const html = read('index.html')
@@ -41,9 +43,9 @@ await build({
   format: 'esm',
   target: 'es2022',
   bundle: true,
-  outfile: 'dist/reee.mjs',
+  outfile: 'dist/reee-fast.mjs',
   loader: { '.wasm': 'binary' },
-  banner: { js: '// Reee 0.3.0 • See THIRD-PARTY-NOTICES.txt.gz for notices.' }
+  banner: { js: '// Reee 0.4.0 • See THIRD-PARTY-NOTICES.txt.gz for notices.' }
 })
 fs.copyFileSync('build/NOTICE.txt.gz', 'dist/THIRD-PARTY-NOTICES.txt.gz')
 
@@ -68,5 +70,15 @@ fs.writeFileSync(
       '<script type="module">' +
       bundled.outputFiles[0].text.replace(/<\/script/gi, '<\\/script') +
       '</script>'
+  )
+)
+
+const gallery = read('examples/gallery.html')
+const galleryJS = await compile('src/gallery.js')
+fs.writeFileSync(
+  'dist/Studio.html',
+  gallery.replace(
+    /<script type="importmap">[\s\S]*?<\/script>\s*<script type="module".*?<\/script>/,
+    () => '<script type="module">' + galleryJS.replace(/<\/script/gi, '<\\/script') + '</script>'
   )
 )

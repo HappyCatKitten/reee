@@ -25,7 +25,13 @@ try {
         const mvp = await import('/tests/fixtures/mvp-0.1.0.mjs')
         const three = await import('/node_modules/three/build/three.module.js')
         const get = async (name) => (await fetch('/build/' + name + '.wasm')).arrayBuffer()
-        const engines = await variants(await get('engine'), await get('simd'), three, mvp)
+        const engines = await variants(
+          await get('engine'),
+          await get('simd'),
+          three,
+          mvp,
+          await import('/dist/reee.mjs')
+        )
         return benchmark(engines, count)
       }, n)
       await page.close()

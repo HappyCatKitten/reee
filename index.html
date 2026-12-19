@@ -11,7 +11,7 @@
 <header>
   <div class="brand">
     <svg class="logo" viewBox="0 0 42 42" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M22 3 40 13 20 24 2 14Z"/><path d="m2 21 18 10 20-11M2 28l18 10 20-11"/></svg>
-    Reee <span class="version">v0.3</span>
+    Reee <span class="version">v0.4</span>
   </div>
   <div class="actions">
     <button id="scale" title="Test up to 100,000 cubes" aria-label="Scale test"><i data-icon="chip"></i><span>Scale test</span></button>
@@ -66,7 +66,7 @@
     <div role="status" id="status"></div>
   </aside>
 </main>
-<footer><span><i data-icon="chip"></i><span id="gpu"></span></span><span id="benchInfo">WebGL 2 &nbsp; / &nbsp; 640 × 480 &nbsp; / &nbsp; 360 frames per engine</span></footer>
+<footer><span><i data-icon="chip"></i><span id="gpu"></span></span><span id="benchInfo">WebGL 2 &nbsp; / &nbsp; 640 × 480 &nbsp; / &nbsp; 420 frames per engine</span></footer>
 <dialog id="scales">
   <div class="panelHead"><h2>One draw, up to 100,000 cubes</h2><button id="dismiss" aria-label="Close scale test"><i data-icon="close"></i></button></div>
   <p>Median frame time in milliseconds. Each engine draws the same spinning cubes. Three.js either updates matrices on the CPU or animates them with a custom GPU shader. Reee runs its built-in GPU animation.</p>
@@ -77,13 +77,13 @@
 <dialog id="details">
   <div class="panelHead"><h2>Benchmark method</h2><button id="close" aria-label="Close"><i data-icon="close"></i></button></div>
   <p id="environment"></p>
-  <p>Rattle runs as WebAssembly with a JavaScript API and WebGL 2 renderer. Three.js r187 runs the same scene, shaders and animation. Frustum culling and antialiasing are off. All six variants run on each click. Each variant is checked against Three.js.</p>
+  <p>Rattle runs as WebAssembly with a JavaScript API and WebGL 2 renderer. Three.js r187 runs the same scene, shaders and animation. Frustum culling and antialiasing are off. All seven variants run on each click. Each variant is checked against Three.js.</p>
   <p><b>Percentages</b> show elapsed time saved relative to the selected baseline. Half the time appears as 50% faster. Small differences can fall within run-to-run variation.</p>
-  <p><b>Rattle scalar</b> uses the optimized Rattle build. <b>Reee SIMD</b> adds hand-written WebAssembly for world, view and normal matrices. <b>Batched SIMD</b> groups the same meshes into two instanced draws with per-instance transforms and tints. <b>Reee GPU</b> keeps the motion parameters on the GPU and animates the two groups in vertex shaders. The remaining variants make one draw per mesh. <b>Rattle 0.1</b> is the original MVP.</p>
-  <p><b>Scene creation</b> includes geometry, objects and materials. It excludes GPU uploads and engine startup. Each trial takes 24 samples per engine.</p>
+  <p><b>Reee API</b> is the full r187 port with Rattle acceleration for bulk geometry. <b>Rattle scalar</b> uses the optimized Rattle build. <b>Reee SIMD</b> adds hand-written WebAssembly for world, view and normal matrices. <b>Batched SIMD</b> groups the same meshes into two instanced draws with per-instance transforms and tints. <b>Reee GPU</b> keeps the motion parameters on the GPU and animates the two groups in vertex shaders. The remaining variants make one draw per mesh. <b>Rattle 0.1</b> is the original MVP.</p>
+  <p><b>Scene creation</b> includes geometry, objects and materials. It excludes GPU uploads and engine startup. Each trial takes 28 samples per engine.</p>
   <p><b>CPU update</b> measures animation and world matrices, averaged over 12 updates. Reee GPU defers per-instance math to the full frame. Very brief updates may fall below timer precision.</p>
   <p><b>Full frame</b> includes animation, transforms, drawing and a one-pixel readback to wait for completion. It excludes display refresh. Live FPS reflects the separate, antialiased preview.</p>
-  <p>Recorded results pool three trials. A local run replaces the selected result with one trial. In each trial, after 24 warm-up frames, twelve blocks of ten measured frames rotate engine order. For each trial we compare four 640 × 480 images and check the draw and triangle counts.</p>
+  <p>Recorded results pool three trials. A local run replaces the selected result with one trial. In each trial, after 24 warm-up frames, fourteen blocks of ten measured frames rotate engine order. For each trial we compare four 640 × 480 images and check the draw and triangle counts.</p>
   <p id="native"></p>
   <button id="licenses">Download third-party notices</button>
 </dialog>

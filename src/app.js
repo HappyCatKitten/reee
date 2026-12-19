@@ -1,3 +1,4 @@
+import * as reee from '../dist/reee.mjs'
 import * as three from 'three'
 import { variants, comparison, names } from './variants.js'
 import * as mvp from '../tests/fixtures/mvp-0.1.0.mjs'
@@ -44,7 +45,7 @@ $('method').onclick = () => $('details').showModal()
 $('close').onclick = () => $('details').close()
 
 async function init() {
-  const engines = await variants(wasm, simd, three, mvp)
+  const engines = await variants(wasm, simd, three, mvp, reee)
   let first = 'gpu',
     second = 'three'
   for (const el of [$('candidate'), $('reference')]) {

@@ -1,26 +1,78 @@
 {
   "name": "reee",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "bash scripts/build.sh",
     "dev": "npm run package && node scripts/server.js",
-    "test": "npm run package && node --test tests/*.test.js",
+    "test": "npm run package && node --test tests/*.test.js && npm run typecheck",
     "bench": "node scripts/bench.js",
     "package": "node scripts/package.js",
     "preview": "node scripts/preview.js --save",
     "native": "bash scripts/native.sh",
     "report": "node scripts/report.js",
-    "scale": "node scripts/scale.js"
+    "scale": "node scripts/scale.js",
+    "bench:api": "node scripts/bench-api.js",
+    "test:upstream": "node scripts/upstream.js",
+    "typecheck": "tsc --noEmit --target es2022 --module nodenext --strict --skipLibCheck tests/consumer.mts"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "5.3.2",
     "@fontsource/ibm-plex-mono": "5.3.2",
+    "@types/three": "0.187.0",
     "binaryen": "132.0.0",
     "esbuild": "0.28.2",
     "playwright": "1.63.0",
+    "qunit": "2.25.0",
     "three": "0.187.0",
+    "typescript": "5.9.3",
     "wabt": "1.0.39"
-  }
+  },
+  "description": "Three.js r187 API with Rattle geometry acceleration and an optional GPU instance renderer",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HappyCatKitten/reee.git"
+  },
+  "main": "./dist/reee.cjs",
+  "module": "./dist/reee.mjs",
+  "types": "./dist/reee.d.mts",
+  "peerDependencies": {
+    "@types/three": "0.187.0"
+  },
+  "peerDependenciesMeta": {
+    "@types/three": {
+      "optional": true
+    }
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/reee.d.mts",
+      "import": "./dist/reee.mjs",
+      "require": "./dist/reee.cjs"
+    },
+    "./webgpu": "./dist/webgpu.mjs",
+    "./tsl": "./dist/tsl.mjs",
+    "./addons": "./dist/examples/jsm/Addons.js",
+    "./addons/*": "./dist/examples/jsm/*",
+    "./examples/jsm/*": "./dist/examples/jsm/*",
+    "./src/*": "./dist/src/*",
+    "./fast": "./dist/reee-fast.mjs",
+    "./kernels": "./dist/kernels.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/reee.mjs",
+    "dist/reee.cjs",
+    "dist/*.d.mts",
+    "dist/reee-fast.mjs",
+    "dist/kernels.mjs",
+    "dist/tsl.mjs",
+    "dist/webgpu.mjs",
+    "dist/build",
+    "dist/examples",
+    "dist/src",
+    "dist/THREE-LICENSE.txt",
+    "THIRD-PARTY-NOTICES.txt.gz"
+  ]
 }
